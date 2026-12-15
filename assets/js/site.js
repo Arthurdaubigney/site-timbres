@@ -84,7 +84,23 @@
     if (e.origin !== 'https://tally.so') return;
     var data = e.data;
     try { if (typeof data === 'string') data = JSON.parse(data); } catch (_) { return; }
-    if (data && data.event === 'Tally.FormSubmitted') window.location.href = '/merci';
+    if (data && data.event === 'Tally.FormSubmitted') {
+      /* Transmet l'e-mail et le téléphone saisis à /merci (conversions optimisées), comme la redirection Tally */
+      var email = '', tel = '';
+      try {
+        ((data.payload && data.payload.fields) || []).forEach(function (f) {
+          var v = Array.isArray(f.value) ? f.value[0] : f.value;
+          if (typeof v !== 'string' || !v) return;
+          var kind = String(f.type || ''), label = String(f.label || f.title || '');
+          if (!email && (/EMAIL/i.test(kind) || /e-?mail|courriel/i.test(label))) email = v;
+          else if (!tel && (/PHONE/i.test(kind) || /t[ée]l[ée]phone|portable|mobile/i.test(label))) tel = v;
+        });
+      } catch (_) {}
+      var q = [];
+      if (email) q.push('email=' + encodeURIComponent(email));
+      if (tel) q.push('tel=' + encodeURIComponent(tel));
+      window.location.href = '/merci' + (q.length ? '?' + q.join('&') : '');
+    }
   });
 
   /* Bandeau de consentement aux cookies (Google Consent Mode v2, mode avancé).
@@ -129,6 +145,11 @@
     }
     function choose(v) {
       setConsent(v);
+      /* /merci : les données de conversion optimisée ne sont déclarées qu'après un accord, et jamais conservées */
+      if (typeof window.__epDeclareUserData === 'function') {
+        if (v === 'granted') window.__epDeclareUserData();
+        window.__epDeclareUserData = null;
+      }
       saveChoice(v);
       closeBanner();
     }

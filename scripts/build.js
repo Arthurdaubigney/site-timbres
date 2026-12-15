@@ -172,6 +172,8 @@ function render(file) {
   content = content.replace("{{breadcrumb}}", breadcrumbHtml);
   const robots = meta.robots || "index, follow, max-image-preview:large";
   const html = layout
+    // Conversions optimisées (user_data) : uniquement sur les pages avec "conversion: true" (page /merci)
+    .replace("{{enhanced}}", meta.conversion === "true" ? partial("enhanced-conversions") : "")
     // Conversion Google Ads : uniquement sur les pages avec "conversion: true" (page /merci)
     .replace("{{conversion}}", meta.conversion === "true" ? `  <!-- Event snippet for Formulaire - Philatélie (code) conversion page -->
   <script>

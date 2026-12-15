@@ -22,6 +22,53 @@
       } catch (e) {}
     })();
   </script>
+  <!-- Conversions optimisées Google Ads (page /merci uniquement) : lit l'e-mail et le téléphone transmis par Tally,
+       les efface aussitôt de l'URL, puis les déclare à gtag seulement si le visiteur a accepté les cookies. -->
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var rawEmail = params.get('email');
+      var rawTel = params.get('tel');
+
+      /* 1. Effacer les paramètres de l'URL tout de suite (avant le chargement de la balise Google) */
+      if (params.has('email') || params.has('tel')) {
+        params.delete('email');
+        params.delete('tel');
+        var rest = params.toString();
+        history.replaceState(null, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
+      }
+
+      /* 2. Normaliser l'e-mail et le téléphone (format E.164 pour la France et l'international) */
+      var email = (rawEmail || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) email = '';
+
+      var phone = '';
+      if (rawTel) {
+        var digits = rawTel.replace(/\D/g, '');
+        if (digits.indexOf('00') === 0) phone = '+' + digits.slice(2);
+        else if (/^0[1-9]\d{8}$/.test(digits)) phone = '+33' + digits.slice(1);
+        else if (/^33[1-9]\d{8}$/.test(digits)) phone = '+' + digits;
+        else if (/^[+\s]/.test(rawTel) && digits.length >= 8 && digits.length <= 15) phone = '+' + digits; /* "+" non encodé dans l'URL = espace */
+        if (phone && !/^\+\d{8,15}$/.test(phone)) phone = '';
+      }
+      if (!email && !phone) return;
+
+      /* 3. Déclarer les données à Google, en respectant le consentement */
+      function declare() {
+        var userData = {};
+        if (email) userData.email = email;
+        if (phone) userData.phone_number = phone;
+        gtag('set', 'user_data', userData);
+      }
+      var granted = false;
+      try {
+        var c = JSON.parse(localStorage.getItem('ep_consent') || 'null');
+        granted = !!(c && c.v === 'granted' && Date.now() - c.t < 15778800000);
+      } catch (e) {}
+      if (granted) declare();
+      else window.__epDeclareUserData = declare; /* appelé par le bandeau si le visiteur accepte ensuite ; jamais stocké */
+    })();
+  </script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18503417665"></script>
   <script>
